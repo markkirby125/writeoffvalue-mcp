@@ -1,5 +1,7 @@
 # WriteOffValue MCP server: Cat S and Cat N write-off values for AI assistants
 
+[![mcptry](https://mcptry.com/badge/uk.co.writeoffvalue/write-off-tools)](https://mcptry.com/servers/uk.co.writeoffvalue/write-off-tools)
+
 A free, remote [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) server that lets Claude, Cursor, VS Code and other AI assistants work with UK insurance write-offs. It uses the same estimates as the free [WriteOffValue Cat S and Cat N value calculator](https://writeoffvalue.co.uk/): a fair price for a repaired Cat S, N, C or D car, whether an insurer's buy-back offer adds up, and what each write-off category means under the ABI salvage code.
 
 - **Endpoint:** `https://writeoffvalue.co.uk/mcp` (Streamable HTTP, stateless)
