@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "uk.co.writeoffvalue/write-off-tools",
+  "title": "WriteOffValue UK",
+  "description": "Value UK Cat S, N, C and D insurance write-offs, check buy-back offers and explain categories.",
+  "version": "1.0.0",
+  "websiteUrl": "https://writeoffvalue.co.uk/mcp-server/",
+  "repository": {
+    "url": "https://github.com/markkirby125/writeoffvalue-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://writeoffvalue.co.uk/mcp"
+    }
+  ]
+}

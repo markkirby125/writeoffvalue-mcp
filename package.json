@@ -1,0 +1,33 @@
+{
+  "name": "writeoffvalue-mcp",
+  "version": "1.0.0",
+  "description": "Value UK Cat S, N, C and D insurance write-offs, check buy-back offers and explain categories.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "author": "Paul Kirby",
+  "homepage": "https://writeoffvalue.co.uk/mcp-server/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/markkirby125/writeoffvalue-mcp.git"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "insurance",
+    "car-valuation",
+    "write-off",
+    "uk",
+    "cloudflare-workers"
+  ],
+  "mcpName": "uk.co.writeoffvalue/write-off-tools",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
