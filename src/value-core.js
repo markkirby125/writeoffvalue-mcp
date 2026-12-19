@@ -30,7 +30,12 @@ function finiteOr(raw, fallback) { const n = parseFloat(raw); return Number.isFi
 // q(name) returns the raw string value of a field, or null when it is missing (same rules as the API's query string).
 export function estimateWriteOff(q) {
   // Same limits as the calculator: clean value £500 to £250,000, asking price £0 to £250,000.
-  const clean = clamp(finiteOr(q("clean"), 14000) || 14000, CLEAN_MIN, MONEY_MAX);
+  const rawClean = q("clean");
+  const clean = Math.round(clamp(
+    rawClean === null || rawClean === undefined || String(rawClean).trim() === "" ? 14000 : finiteOr(rawClean, 14000),
+    CLEAN_MIN,
+    MONEY_MAX
+  ));
   const catKey = pick(CATEGORIES, (q("cat") || "S").toUpperCase(), "S");
   const cat = CATEGORIES[catKey];
   const fuelKey = pick(FUEL_RET, (q("fuel") || "petrol").toLowerCase(), "petrol");
@@ -40,16 +45,22 @@ export function estimateWriteOff(q) {
   const cause = pick(CAUSE_ADJ, (q("cause") || "collision").toLowerCase(), "collision");
   const yrsRaw = parseInt(q("yrs"), 10);
   const yrs = HORIZONS.indexOf(yrsRaw) !== -1 ? yrsRaw : 4;
-  const ask = clamp(finiteOr(q("ask"), 0), 0, MONEY_MAX);
+  const rawAsk = q("ask");
+  const ask = Math.round(clamp(
+    rawAsk === null || rawAsk === undefined || String(rawAsk).trim() === "" ? 0 : finiteOr(rawAsk, 0),
+    0,
+    MONEY_MAX
+  ));
 
   const adj = AGE_ADJ[age] + EVID_ADJ[evidence] + CAUSE_ADJ[cause] + (fuelKey === "ev" ? 0.03 : 0);
   const discMin = clamp(cat.min + adj, 0.08, 0.44);
   const discMax = clamp(cat.max + adj, discMin + 0.06, 0.50);
   const discMid = (discMin + discMax) / 2;
 
-  const fairLow = Math.round((clean * (1 - discMax)) / 50) * 50;
-  const fairHigh = Math.round((clean * (1 - discMin)) / 50) * 50;
-  const fairMid = Math.round((clean * (1 - discMid)) / 50) * 50;
+  const step = clean < 1000 ? 10 : 50;
+  const fairLow = Math.round((clean * (1 - discMax)) / step) * step;
+  const fairHigh = Math.round((clean * (1 - discMin)) / step) * step;
+  const fairMid = Math.round((clean * (1 - discMid)) / step) * step;
 
   const exitRet = yrs <= 2 ? ret[2] : (yrs <= 4 ? ret[4] : ret[5] * 0.72);
   const buyPrice = ask > 0 ? ask : fairMid;

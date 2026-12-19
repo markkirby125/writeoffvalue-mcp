@@ -54,7 +54,7 @@ Any other MCP client that supports the Streamable HTTP transport can use the sam
 | Tool | What it does | Inputs |
 | --- | --- | --- |
 | `estimate_write_off_value` | Estimates a fair GBP price range for a repaired Cat S, N, C or D car from its clean value, adjusted for fuel, age, repair evidence and cause of damage, and rates an asking price as above, within or below the range. | `cleanValue` (required), `category`, `askingPrice`, `fuel`, `ageBand`, `repairEvidence`, `damageCause`, `ownershipYears` |
-| `check_buyback_offer` | Works out the most it is worth paying to keep or buy an unrepaired Cat S or Cat N car (with a 12% hidden-damage buffer) and compares an insurer's buy-back or salvage auction price with it. | `cleanValue` (required), `category`, `repairCost`, `fees`, `offer` |
+| `check_buyback_offer` | Works out the most it is worth paying to keep or buy an unrepaired Cat S or Cat N car (with a 12% hidden-damage buffer, minimum GBP 600) and compares an insurer's buy-back or salvage auction price with it. | `cleanValue` (required), `category`, `repairCost`, `fees`, `offer` |
 | `explain_write_off_category` | Explains Cat A, B, S, N and the pre-2017 Cat C and D: meaning, whether the car can return to the road, typical discounts and buyer checks. | `category` (optional) |
 
 All tools are read-only and idempotent, make no network calls and return both text and `structuredContent`.

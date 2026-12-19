@@ -10,14 +10,74 @@ const MORE = {
 };
 
 const str = (v) => (v === undefined || v === null) ? null : String(v);
+const VALID_VALUE_CATS = ["S", "N", "C", "D"];
+const VALID_FUELS = ["petrol", "diesel", "hybrid", "ev"];
+const VALID_AGES = ["under3", "3to6", "7to10", "11plus"];
+const VALID_EVIDENCE = ["full", "partial", "none"];
+const VALID_CAUSES = ["cosmetic", "collision", "theft", "flood", "ev_hv"];
+const VALID_HORIZONS = [2, 4, 7];
+
+function normaliseCategory(raw) {
+  return raw.trim().toUpperCase().replace(/^CAT(EGORY)?[\s-]*/, "");
+}
+
+function optionalMoney(args, key, max) {
+  if (args[key] === undefined || args[key] === null) return { value: 0 };
+  const v = args[key];
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) {
+    return { error: key + " must be a number from 0 to " + max + " GBP." };
+  }
+  return { value: v };
+}
 
 function valueTool(args) {
-  if (typeof args.cleanValue !== "number" || !(args.cleanValue > 0)) {
-    return { error: "cleanValue is required: the typical UK price of the same car with no write-off record, in GBP." };
+  if (typeof args.cleanValue !== "number" || !Number.isFinite(args.cleanValue) || args.cleanValue < 500 || args.cleanValue > 250000) {
+    return { error: "cleanValue must be a number from 500 to 250000 (GBP)." };
   }
+  const askRes = optionalMoney(args, "askingPrice", 250000);
+  if (askRes.error) return { error: askRes.error };
+
+  let category = undefined;
+  if (args.category !== undefined && args.category !== null) {
+    if (typeof args.category !== "string") return { error: "category must be one of S, N, C or D." };
+    category = normaliseCategory(args.category);
+    if (!VALID_VALUE_CATS.includes(category)) return { error: "category must be one of S, N, C or D." };
+  }
+  let fuel = undefined;
+  if (args.fuel !== undefined && args.fuel !== null) {
+    if (typeof args.fuel !== "string") return { error: "fuel must be one of petrol, diesel, hybrid or ev." };
+    fuel = args.fuel.trim().toLowerCase();
+    if (!VALID_FUELS.includes(fuel)) return { error: "fuel must be one of petrol, diesel, hybrid or ev." };
+  }
+  let ageBand = undefined;
+  if (args.ageBand !== undefined && args.ageBand !== null) {
+    if (typeof args.ageBand !== "string") return { error: "ageBand must be one of under3, 3to6, 7to10 or 11plus." };
+    ageBand = args.ageBand.trim().toLowerCase();
+    if (!VALID_AGES.includes(ageBand)) return { error: "ageBand must be one of under3, 3to6, 7to10 or 11plus." };
+  }
+  let repairEvidence = undefined;
+  if (args.repairEvidence !== undefined && args.repairEvidence !== null) {
+    if (typeof args.repairEvidence !== "string") return { error: "repairEvidence must be one of full, partial or none." };
+    repairEvidence = args.repairEvidence.trim().toLowerCase();
+    if (!VALID_EVIDENCE.includes(repairEvidence)) return { error: "repairEvidence must be one of full, partial or none." };
+  }
+  let damageCause = undefined;
+  if (args.damageCause !== undefined && args.damageCause !== null) {
+    if (typeof args.damageCause !== "string") return { error: "damageCause must be one of cosmetic, collision, theft, flood or ev_hv." };
+    damageCause = args.damageCause.trim().toLowerCase();
+    if (!VALID_CAUSES.includes(damageCause)) return { error: "damageCause must be one of cosmetic, collision, theft, flood or ev_hv." };
+  }
+  let ownershipYears = undefined;
+  if (args.ownershipYears !== undefined && args.ownershipYears !== null) {
+    if (typeof args.ownershipYears !== "number" || !VALID_HORIZONS.includes(args.ownershipYears)) {
+      return { error: "ownershipYears must be 2, 4 or 7." };
+    }
+    ownershipYears = args.ownershipYears;
+  }
+
   const map = {
-    clean: args.cleanValue, cat: args.category, fuel: args.fuel, age: args.ageBand,
-    evidence: args.repairEvidence, cause: args.damageCause, yrs: args.ownershipYears, ask: args.askingPrice
+    clean: args.cleanValue, cat: category, fuel, age: ageBand,
+    evidence: repairEvidence, cause: damageCause, yrs: ownershipYears, ask: askRes.value
   };
   const r = estimateWriteOff((k) => str(map[k]));
   const v = r.valuation;
@@ -40,35 +100,56 @@ function valueTool(args) {
       netOutcomeGbp: v.netOwnershipOutcomeGbp
     },
     inputsUsed: r.inputs,
-    assumptions: "WriteOffValue UK's own estimates, not a valuation: discount bands of 20-32% for Cat S and 10-20% for Cat N (24-36% Cat C, 14-24% Cat D), adjusted for fuel, age, repair evidence and cause of damage; a GBP 780 yearly premium with 22% extra for Cat S or C and 14% for Cat N or D. Real prices vary by make, model and repair quality.",
+    assumptions: "WriteOffValue UK's own estimates, not a valuation: discount bands of 20-32% for Cat S and 10-20% for Cat N (24-36% Cat C, 14-24% Cat D), adjusted for fuel (+3 percentage points for electric), age, repair evidence and cause of damage; a GBP 780 yearly premium with 22% extra for Cat S or C and 14% for Cat N or D. Real prices vary by make, model and repair quality.",
     standard: r.standard,
     moreHelp: MORE
   };
 }
 
 function buybackTool(args) {
-  const clean = args.cleanValue, repair = args.repairCost || 0, fees = args.fees || 0, offer = args.offer || 0;
-  if (typeof clean !== "number" || clean < 1000 || clean > 250000) return { error: "cleanValue must be between 1000 and 250000 GBP: the car's value with no write-off record." };
-  const bad = [["repairCost", repair, 100000], ["fees", fees, 25000], ["offer", offer, 250000]].find((p) => typeof p[1] !== "number" || !isFinite(p[1]) || p[1] < 0 || p[1] > p[2]);
-  if (bad) return { error: bad[0] + " must be a number from 0 to " + bad[2] + " GBP." };
-  const catKey = args.category === "N" ? "N" : "S";
+  const clean = args.cleanValue;
+  if (typeof clean !== "number" || !Number.isFinite(clean) || clean < 1000 || clean > 250000) {
+    return { error: "cleanValue must be between 1000 and 250000 GBP: the car's value with no write-off record." };
+  }
+  const repairRes = optionalMoney(args, "repairCost", 100000);
+  if (repairRes.error) return { error: repairRes.error };
+  const feesRes = optionalMoney(args, "fees", 25000);
+  if (feesRes.error) return { error: feesRes.error };
+  const offerRes = optionalMoney(args, "offer", 250000);
+  if (offerRes.error) return { error: offerRes.error };
+
+  let catKey = "S";
+  if (args.category !== undefined && args.category !== null) {
+    if (typeof args.category !== "string") return { error: "category must be S or N." };
+    const norm = normaliseCategory(args.category);
+    if (norm !== "S" && norm !== "N") {
+      return { error: "category must be S or N." };
+    }
+    catKey = norm;
+  }
+
+  const cleanRounded = Math.round(clean);
+  const repairRounded = Math.round(repairRes.value);
+  const feesRounded = Math.round(feesRes.value);
+  const offerRounded = Math.round(offerRes.value);
   // Same rules as the site's buy-back calculator: repaired value at 27% (Cat S) or 17% (Cat N) off,
-  // and a 12% hidden-damage buffer (at least GBP 600).
+  // and a 12% hidden-damage buffer (minimum GBP 600).
   const disc = catKey === "S" ? 0.27 : 0.17;
-  const repairedVal = Math.round((clean * (1 - disc)) / 50) * 50;
+  const repairedVal = Math.round((cleanRounded * (1 - disc)) / 50) * 50;
   const riskBuffer = Math.max(600, Math.round((repairedVal * 0.12) / 50) * 50);
-  const maxBid = Math.max(0, repairedVal - repair - fees - riskBuffer);
+  const maxBid = Math.max(0, repairedVal - repairRounded - feesRounded - riskBuffer);
+  const headroom = maxBid - offerRounded;
   let verdict, advice;
   if (maxBid <= 0) {
     verdict = "REPAIR_DOES_NOT_ADD_UP";
     advice = "Repairs, fees and the hidden-damage buffer already exceed the car's estimated repaired value. On these figures it may only make sense for parts; taking the full settlement is likely better.";
-  } else if (offer > 0 && Math.round(maxBid - offer) < 0) {
+  } else if (offerRounded > 0 && headroom < 0) {
     verdict = "OFFER_ABOVE_SUGGESTED_MAXIMUM";
     advice = "The buy-back or auction price is above our suggested maximum. Taking the full insurance settlement instead of keeping the car may work out better.";
-  } else if (offer > 0 && Math.round(maxBid - offer) === 0) {
+  } else if (offerRounded > 0 && headroom === 0) {
     verdict = "OFFER_AT_SUGGESTED_MAXIMUM";
     advice = "Marginal: no headroom. Any cost above the estimates would come out of the hidden-damage buffer.";
-  } else if (offer > 0) {
+  } else if (offerRounded > 0) {
     verdict = "OFFER_WITHIN_SUGGESTED_MAXIMUM";
     advice = "The price is within our suggested maximum, with the hidden-damage buffer already set aside.";
   } else {
@@ -78,16 +159,16 @@ function buybackTool(args) {
   return {
     category: catKey,
     suggestedMaximumGbp: maxBid,
-    offerGbp: offer || null,
-    headroomGbp: offer > 0 ? maxBid - offer : null,
+    offerGbp: offerRounded > 0 ? offerRounded : null,
+    headroomGbp: offerRounded > 0 ? headroom : null,
     verdict: verdict,
     advice: advice,
     workings: {
-      cleanValueGbp: clean,
+      cleanValueGbp: cleanRounded,
       repairedValueGbp: repairedVal,
       categoryDiscountPct: Math.round(disc * 100),
-      repairCostGbp: repair,
-      feesGbp: fees,
+      repairCostGbp: repairRounded,
+      feesGbp: feesRounded,
       hiddenDamageBufferGbp: riskBuffer
     },
     note: "Guide figures from WriteOffValue UK's own estimates, not a valuation or financial advice.",
@@ -151,7 +232,7 @@ export const TOOLS = [
   {
     name: "check_buyback_offer",
     title: "Check an insurer's buy-back or salvage auction price",
-    description: "For a UK car that has been written off (Cat S or Cat N): works out the most it is worth paying to keep or buy the unrepaired car, from its clean value, repair costs and fees, with a 12% hidden-damage buffer. Give offer (the insurer's buy-back deduction or the current salvage auction bid) to see whether it is within that maximum. Figures in GBP.",
+    description: "For a UK car that has been written off (Cat S or Cat N): works out the most it is worth paying to keep or buy the unrepaired car, from its clean value, repair costs and fees, with a 12% hidden-damage buffer (minimum GBP 600). Give offer (the insurer's buy-back deduction or the current salvage auction bid) to see whether it is within that maximum. Figures in GBP.",
     inputSchema: {
       type: "object",
       properties: {
